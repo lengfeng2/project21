@@ -292,6 +292,7 @@ const showAddressDialog = ref(false)
 const showReport = ref(false)
 const addresses = ref([])
 const selectedAddressId = ref(null)
+const reviews = ref([])
 
 const reportForm = ref({
   type: '',
@@ -320,7 +321,7 @@ const fetchProduct = async () => {
     const res = await api.getProductById(route.params.id)
     product.value = res.data
     
-    if (userStore.isLoggedIn) {
+    if (userStore.isLoggedIn && userStore.userInfo) {
       const favoriteRes = await api.checkFavorite(userStore.userInfo.id, product.value.id)
       isFavorite.value = favoriteRes.data.isFavorite
     }
@@ -337,9 +338,10 @@ const fetchReviews = async () => {
     const res = await api.getReviews({
       productId: route.params.id
     })
-    reviews.value = res.data.list
+    reviews.value = res.data.list || []
   } catch (e) {
     console.error(e)
+    reviews.value = []
   } finally {
     reviewsLoading.value = false
   }
@@ -348,6 +350,12 @@ const fetchReviews = async () => {
 const toggleFavorite = async () => {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
+  
+  if (!userStore.userInfo) {
+    ElMessage.warning('用户信息异常，请重新登录')
     router.push('/login')
     return
   }
@@ -364,6 +372,12 @@ const toggleFavorite = async () => {
 const handleBuy = async () => {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
+  
+  if (!userStore.userInfo) {
+    ElMessage.warning('用户信息异常，请重新登录')
     router.push('/login')
     return
   }
@@ -395,6 +409,12 @@ const goAddresses = () => {
 const confirmBuy = async () => {
   if (!selectedAddressId.value) {
     ElMessage.warning('请选择收货地址')
+    return
+  }
+  
+  if (!userStore.userInfo) {
+    ElMessage.warning('用户信息异常，请重新登录')
+    router.push('/login')
     return
   }
   
@@ -437,6 +457,12 @@ const handleChat = () => {
 const submitReport = async () => {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
+  
+  if (!userStore.userInfo) {
+    ElMessage.warning('用户信息异常，请重新登录')
     router.push('/login')
     return
   }

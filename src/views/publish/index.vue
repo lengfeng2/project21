@@ -340,6 +340,12 @@ const handleSubmit = async () => {
         return
       }
       
+      if (!userStore.userInfo) {
+        ElMessage.warning('用户信息异常，请重新登录')
+        router.push('/login')
+        return
+      }
+      
       loading.value = true
       try {
         const category = categories.value.find(c => c.id === publishForm.categoryId)

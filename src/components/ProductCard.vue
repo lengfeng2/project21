@@ -87,7 +87,7 @@ const goDetail = () => {
 }
 
 const checkFavorite = async () => {
-  if (!userStore.isLoggedIn || !props.showFavorite) return
+  if (!userStore.isLoggedIn || !props.showFavorite || !userStore.userInfo) return
   try {
     const res = await api.checkFavorite(userStore.userInfo.id, props.product.id)
     isFavorite.value = res.data.isFavorite
@@ -99,6 +99,12 @@ const checkFavorite = async () => {
 const handleFavorite = async () => {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
+  
+  if (!userStore.userInfo) {
+    ElMessage.warning('用户信息异常，请重新登录')
     router.push('/login')
     return
   }
