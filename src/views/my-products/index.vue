@@ -160,7 +160,7 @@ const goPublish = () => {
 }
 
 const editProduct = (id) => {
-  ElMessage.info('编辑功能开发中...')
+  router.push(`/publish/${id}`)
 }
 
 const fetchProducts = async () => {
@@ -221,7 +221,7 @@ const handleDelete = async (product) => {
       type: 'warning'
     })
     
-    await api.updateProduct(product.id, { status: -1 })
+    await api.deleteProduct(product.id)
     ElMessage.success('删除成功')
     fetchProducts()
   } catch (e) {

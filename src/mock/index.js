@@ -12,7 +12,10 @@ import {
 } from './data'
 import dayjs from 'dayjs'
 
-let db = {
+const STORAGE_KEY = 'car_trading_platform_mock_data'
+const STORAGE_VERSION = '1.0.0'
+
+const defaultDb = {
   users: [...users],
   products: [...products],
   orders: [...orders],
@@ -21,7 +24,44 @@ let db = {
   messages: [...messages],
   reviews: [...reviews],
   reports: [...reports],
-  categories: [...categories]
+  categories: [...categories],
+  version: STORAGE_VERSION
+}
+
+const loadDb = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved) {
+      const parsed = JSON.parse(saved)
+      if (parsed.version === STORAGE_VERSION) {
+        return parsed
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load mock data from localStorage:', e)
+  }
+  return { ...defaultDb }
+}
+
+const saveDb = (db) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  } catch (e) {
+    console.error('Failed to save mock data to localStorage:', e)
+  }
+}
+
+export const resetMockData = () => {
+  const newDb = { ...defaultDb }
+  saveDb(newDb)
+  return newDb
+}
+
+let db = loadDb()
+
+const saveAndReturn = (data) => {
+  saveDb(db)
+  return data
 }
 
 export const mockApi = {
@@ -64,14 +104,14 @@ export const mockApi = {
         }
         db.users.push(newUser)
         const { password: _, ...userInfo } = newUser
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: {
             userInfo,
             token: `token_${newUser.id}_${Date.now()}`
           },
           message: '注册成功'
-        })
+        }))
       }, 500)
     })
   },
@@ -151,6 +191,7 @@ export const mockApi = {
         const product = db.products.find(p => p.id === parseInt(id))
         if (product) {
           product.views += 1
+          saveDb(db)
           resolve({
             code: 200,
             data: product,
@@ -166,7 +207,7 @@ export const mockApi = {
   getMyProducts: (sellerId, params = {}) => {
     return new Promise((resolve) => {
       setTimeout(() => {
-        let filtered = [...db.products].filter(p => p.sellerId === parseInt(sellerId))
+        let filtered = [...db.products].filter(p => p.sellerId === parseInt(sellerId) && p.status !== -1)
         
         if (params.status !== undefined) {
           filtered = filtered.filter(p => p.status === parseInt(params.status))
@@ -206,11 +247,11 @@ export const mockApi = {
           updatedAt: Date.now()
         }
         db.products.push(newProduct)
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: newProduct,
           message: '发布成功'
-        })
+        }))
       }, 500)
     })
   },
@@ -225,11 +266,29 @@ export const mockApi = {
             ...data,
             updatedAt: Date.now()
           }
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: db.products[index],
             message: '更新成功'
-          })
+          }))
+        } else {
+          reject({ code: 404, message: '商品不存在' })
+        }
+      }, 300)
+    })
+  },
+
+  deleteProduct: (id) => {
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        const index = db.products.findIndex(p => p.id === parseInt(id))
+        if (index > -1) {
+          db.products.splice(index, 1)
+          resolve(saveAndReturn({
+            code: 200,
+            data: null,
+            message: '删除成功'
+          }))
         } else {
           reject({ code: 404, message: '商品不存在' })
         }
@@ -244,11 +303,11 @@ export const mockApi = {
         if (product) {
           product.status = product.status === 1 ? 0 : 1
           product.updatedAt = Date.now()
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: { status: product.status },
             message: product.status === 1 ? '上架成功' : '下架成功'
-          })
+          }))
         } else {
           reject({ code: 404, message: '商品不存在' })
         }
@@ -309,11 +368,11 @@ export const mockApi = {
         if (index > -1) {
           db.favorites.splice(index, 1)
           if (product) product.favorites -= 1
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: { isFavorite: false },
             message: '取消收藏'
-          })
+          }))
         } else {
           db.favorites.push({
             id: db.favorites.length + 1,
@@ -322,11 +381,11 @@ export const mockApi = {
             createdAt: Date.now()
           })
           if (product) product.favorites += 1
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: { isFavorite: true },
             message: '收藏成功'
-          })
+          }))
         }
       }, 300)
     })
@@ -350,11 +409,11 @@ export const mockApi = {
           updatedAt: Date.now()
         }
         db.orders.push(newOrder)
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: newOrder,
           message: '订单创建成功'
-        })
+        }))
       }, 500)
     })
   },
@@ -423,11 +482,11 @@ export const mockApi = {
           order.paymentMethod = paymentMethod
           order.paidAt = Date.now()
           order.updatedAt = Date.now()
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: order,
             message: '支付成功'
-          })
+          }))
         } else {
           reject({ code: 404, message: '订单不存在' })
         }
@@ -448,11 +507,11 @@ export const mockApi = {
           order.statusText = orderStatusMap[2].text
           order.shippedAt = Date.now()
           order.updatedAt = Date.now()
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: order,
             message: '发货成功'
-          })
+          }))
         } else {
           reject({ code: 404, message: '订单不存在' })
         }
@@ -473,11 +532,11 @@ export const mockApi = {
           order.statusText = orderStatusMap[3].text
           order.deliveredAt = Date.now()
           order.updatedAt = Date.now()
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: order,
             message: '确认收货成功'
-          })
+          }))
         } else {
           reject({ code: 404, message: '订单不存在' })
         }
@@ -497,11 +556,11 @@ export const mockApi = {
           order.status = 5
           order.statusText = orderStatusMap[5].text
           order.updatedAt = Date.now()
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: order,
             message: '订单已取消'
-          })
+          }))
         } else {
           reject({ code: 404, message: '订单不存在' })
         }
@@ -538,11 +597,11 @@ export const mockApi = {
           userId: parseInt(addressData.userId)
         }
         db.addresses.push(newAddress)
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: newAddress,
           message: '添加成功'
-        })
+        }))
       }, 300)
     })
   },
@@ -560,11 +619,11 @@ export const mockApi = {
             })
           }
           db.addresses[index] = { ...db.addresses[index], ...data }
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: db.addresses[index],
             message: '更新成功'
-          })
+          }))
         } else {
           reject({ code: 404, message: '地址不存在' })
         }
@@ -578,11 +637,11 @@ export const mockApi = {
         const index = db.addresses.findIndex(a => a.id === parseInt(id))
         if (index > -1) {
           db.addresses.splice(index, 1)
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: null,
             message: '删除成功'
-          })
+          }))
         } else {
           reject({ code: 404, message: '地址不存在' })
         }
@@ -642,11 +701,11 @@ export const mockApi = {
           order.updatedAt = Date.now()
         }
         
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: newReview,
           message: '评价成功'
-        })
+        }))
       }, 500)
     })
   },
@@ -729,11 +788,11 @@ export const mockApi = {
           createdAt: Date.now()
         }
         db.messages.push(newMessage)
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: newMessage,
           message: '发送成功'
-        })
+        }))
       }, 300)
     })
   },
@@ -744,11 +803,11 @@ export const mockApi = {
         const msg = db.messages.find(m => m.id === parseInt(messageId))
         if (msg) {
           msg.isRead = true
-          resolve({
+          resolve(saveAndReturn({
             code: 200,
             data: null,
             message: '已读'
-          })
+          }))
         } else {
           reject({ code: 404, message: '消息不存在' })
         }
@@ -767,11 +826,11 @@ export const mockApi = {
           createdAt: Date.now()
         }
         db.reports.push(newReport)
-        resolve({
+        resolve(saveAndReturn({
           code: 200,
           data: newReport,
           message: '举报提交成功'
-        })
+        }))
       }, 500)
     })
   },

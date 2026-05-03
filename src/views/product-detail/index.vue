@@ -445,13 +445,53 @@ const confirmBuy = async () => {
   }
 }
 
-const handleChat = () => {
+const handleChat = async () => {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
     router.push('/login')
     return
   }
-  ElMessage.info('聊天功能开发中...')
+  
+  if (!userStore.userInfo) {
+    ElMessage.warning('用户信息异常，请重新登录')
+    router.push('/login')
+    return
+  }
+  
+  if (!product.value) return
+  
+  if (product.value.sellerId === userStore.userInfo.id) {
+    ElMessage.warning('不能联系自己')
+    return
+  }
+  
+  try {
+    const sellerAvatar = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
+    
+    const existingMessages = await api.getMessages(userStore.userInfo.id, product.value.sellerId)
+    
+    if (existingMessages.data.length === 0) {
+      await api.sendMessage({
+        senderId: userStore.userInfo.id,
+        senderName: userStore.userInfo.nickname,
+        senderAvatar: userStore.userInfo.avatar || sellerAvatar,
+        receiverId: product.value.sellerId,
+        receiverName: product.value.sellerName,
+        receiverAvatar: sellerAvatar,
+        content: `您好，我对您的商品「${product.value.title}」很感兴趣，想了解更多详情。`
+      })
+    }
+    
+    router.push({
+      path: '/messages',
+      query: {
+        contactId: product.value.sellerId,
+        contactName: product.value.sellerName
+      }
+    })
+  } catch (e) {
+    ElMessage.error(e.message || '发起聊天失败')
+  }
 }
 
 const submitReport = async () => {

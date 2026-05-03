@@ -37,6 +37,10 @@ export const api = {
     return mockApi.toggleProductStatus(id)
   },
 
+  async deleteProduct(id) {
+    return mockApi.deleteProduct(id)
+  },
+
   async getFavorites(userId, params = {}) {
     return mockApi.getFavorites(userId, params)
   },

@@ -6,7 +6,7 @@
       <div class="container">
         <el-card shadow="hover">
           <template #header>
-            <span class="card-title">发布二手车</span>
+            <span class="card-title">{{ isEdit ? '编辑商品' : '发布二手车' }}</span>
           </template>
           
           <el-form
@@ -201,7 +201,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { api } from '@/api'
 import { ElMessage } from 'element-plus'
@@ -209,6 +209,7 @@ import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 
 const publishFormRef = ref(null)
@@ -218,6 +219,8 @@ const fileList = ref([])
 const dialogVisible = ref(false)
 const dialogImageUrl = ref('')
 const uploadAction = ref('')
+const isEdit = ref(!!route.params.id)
+const editingProductId = ref(route.params.id ? parseInt(route.params.id) : null)
 
 const publishForm = reactive({
   title: '',
@@ -293,6 +296,47 @@ const fetchCategories = async () => {
   }
 }
 
+const loadProductForEdit = async () => {
+  if (!editingProductId.value) return
+  
+  loading.value = true
+  try {
+    const res = await api.getProductById(editingProductId.value)
+    const product = res.data
+    
+    publishForm.title = product.title
+    publishForm.brand = product.brand
+    publishForm.model = product.model
+    publishForm.categoryId = product.categoryId
+    publishForm.year = product.year
+    publishForm.yearValue = product.year?.toString()
+    publishForm.mileage = product.mileage
+    publishForm.color = product.color
+    publishForm.fuelType = product.fuelType
+    publishForm.transmission = product.transmission
+    publishForm.displacement = product.displacement
+    publishForm.price = product.price
+    publishForm.originalPrice = product.originalPrice
+    publishForm.location = product.location
+    publishForm.description = product.description
+    publishForm.images = product.images
+    publishForm.coverImage = product.coverImage
+    
+    if (product.images && product.images.length > 0) {
+      fileList.value = product.images.map((url, index) => ({
+        name: `image-${index}`,
+        url: url,
+        status: 'success'
+      }))
+    }
+  } catch (e) {
+    ElMessage.error(e.message || '加载商品信息失败')
+    router.push('/my-products')
+  } finally {
+    loading.value = false
+  }
+}
+
 const handleYearChange = (val) => {
   publishForm.year = parseInt(val)
 }
@@ -329,7 +373,7 @@ const handleSubmit = async () => {
   
   await publishFormRef.value.validate(async (valid) => {
     if (valid) {
-      if (fileList.value.length === 0) {
+      if (fileList.value.length === 0 && !isEdit.value) {
         ElMessage.warning('请至少上传一张车辆图片')
         return
       }
@@ -365,20 +409,28 @@ const handleSubmit = async () => {
           price: publishForm.price,
           originalPrice: publishForm.originalPrice || publishForm.price,
           location: publishForm.location,
-          description: publishForm.description,
-          images: generateMockImages(),
-          sellerId: userStore.userInfo.id,
-          sellerName: userStore.userInfo.nickname,
-          sellerPhone: userStore.userInfo.phone
+          description: publishForm.description
         }
         
-        productData.coverImage = productData.images[0]
-        
-        await api.createProduct(productData)
-        ElMessage.success('发布成功！')
+        if (isEdit.value) {
+          if (fileList.value.length > 0) {
+            productData.images = generateMockImages()
+            productData.coverImage = productData.images[0]
+          }
+          await api.updateProduct(editingProductId.value, productData)
+          ElMessage.success('编辑成功！')
+        } else {
+          productData.images = generateMockImages()
+          productData.coverImage = productData.images[0]
+          productData.sellerId = userStore.userInfo.id
+          productData.sellerName = userStore.userInfo.nickname
+          productData.sellerPhone = userStore.userInfo.phone
+          await api.createProduct(productData)
+          ElMessage.success('发布成功！')
+        }
         router.push('/my-products')
       } catch (e) {
-        ElMessage.error(e.message || '发布失败')
+        ElMessage.error(e.message || (isEdit.value ? '编辑失败' : '发布失败'))
       } finally {
         loading.value = false
       }
@@ -393,8 +445,11 @@ const resetForm = () => {
   fileList.value = []
 }
 
-onMounted(() => {
-  fetchCategories()
+onMounted(async () => {
+  await fetchCategories()
+  if (isEdit.value) {
+    await loadProductForEdit()
+  }
 })
 </script>
 

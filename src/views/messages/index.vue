@@ -102,7 +102,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { api } from '@/api'
 import { ElMessage } from 'element-plus'
@@ -110,6 +111,7 @@ import dayjs from 'dayjs'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 
+const route = useRoute()
 const userStore = useUserStore()
 
 const loading = ref(false)
@@ -195,8 +197,27 @@ const sendMessage = async () => {
   }
 }
 
+const autoSelectContact = async () => {
+  if (!route.query.contactId) return
+  
+  await fetchContacts()
+  
+  const contactId = parseInt(route.query.contactId)
+  const contact = contacts.value.find(c => c.contactId === contactId)
+  
+  if (contact) {
+    selectContact(contact)
+  }
+}
+
+watch(() => route.query, () => {
+  if (route.query.contactId) {
+    autoSelectContact()
+  }
+}, { immediate: false })
+
 onMounted(() => {
-  fetchContacts()
+  autoSelectContact()
 })
 </script>
 

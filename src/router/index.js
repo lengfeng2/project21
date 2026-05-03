@@ -39,6 +39,12 @@ const routes = [
     meta: { title: '发布商品', requiresAuth: true }
   },
   {
+    path: '/publish/:id',
+    name: 'EditProduct',
+    component: () => import('@/views/publish/index.vue'),
+    meta: { title: '编辑商品', requiresAuth: true }
+  },
+  {
     path: '/my-products',
     name: 'MyProducts',
     component: () => import('@/views/my-products/index.vue'),
